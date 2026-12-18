@@ -1,0 +1,123 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}{{ t("overrides-page-title") }}: {{ event_type_title }}, calrs{% endblock %}
+
+{% block main_class %}has-cards{% endblock %}
+{% block dashboard_content %}
+
+<header class="page-header">
+  <div class="page-header-text">
+    <h1 class="page-title">{{ t("overrides-heading") }}</h1>
+    <p class="page-subtitle">
+    {{ t("overrides-intro", title='<strong>' ~ (event_type_title | escape) ~ '</strong>') | safe }}
+    {{ t("time-off-hint", link='<a href="/dashboard/time-off">' ~ (t("nav-time-off") | escape) ~ '</a>') | safe }}
+    </p>
+  </div>
+  <div class="page-actions">
+    {% if is_team %}<a href="/dashboard/teams" class="ui-btn">{{ t("overrides-back-teams") }}</a>{% else %}<a href="/dashboard/event-types" class="ui-btn">{{ t("overrides-back-event-types") }}</a>{% endif %}
+  </div>
+</header>
+
+<section class="card" aria-labelledby="ov-add">
+  <div class="card-head"><h2 id="ov-add">{{ t("overrides-add-heading") }}</h2></div>
+  <div class="card-body">
+
+  {% if error %}
+    <div class="error" style="margin-bottom: 1rem;">{{ error }}</div>
+  {% endif %}
+
+  <form method="POST" action="/dashboard/event-types/{{ event_type_id }}/overrides">
+
+    <div class="form-group">
+      <label for="override_date">{{ t("overrides-date") }}</label>
+      <input type="date" id="override_date" name="date" required style="padding: 0.625rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.925rem; font-family: inherit; background: var(--surface); color: var(--text); width: 100%; max-width: 220px;">
+    </div>
+
+    <div class="form-group" style="margin-bottom: 0.75rem;">
+      <label style="display: block; margin-bottom: 0.5rem;">{{ t("overrides-type") }}</label>
+      <div style="display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem;">
+        <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.9rem;">
+          <input type="radio" name="override_type" value="blocked" checked style="accent-color: var(--ink);">
+          {{ t("overrides-type-blocked") }}
+        </label>
+        <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.9rem;">
+          <input type="radio" name="override_type" value="custom" style="accent-color: var(--ink);">
+          {{ t("overrides-type-custom") }}
+        </label>
+      </div>
+    </div>
+
+    <div id="custom-hours-fields" style="display: none;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; max-width: 440px;" class="form-grid-2">
+        <div class="form-group">
+          <label for="start_time">{{ t("overrides-start-time") }}</label>
+          <input type="time" id="start_time" name="start_time" value="09:00" style="padding: 0.625rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.925rem; font-family: inherit; background: var(--surface); color: var(--text); width: 100%;">
+        </div>
+        <div class="form-group">
+          <label for="end_time">{{ t("overrides-end-time") }}</label>
+          <input type="time" id="end_time" name="end_time" value="17:00" style="padding: 0.625rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.925rem; font-family: inherit; background: var(--surface); color: var(--text); width: 100%;">
+        </div>
+      </div>
+    </div>
+
+    <button type="submit" class="btn" style="margin-top: 0.75rem;">{{ t("overrides-add-submit") }}</button>
+  </form>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="ov-existing">
+  <div class="card-head"><h2 id="ov-existing">{{ t("overrides-existing") }}{% if overrides %}<span class="num">{{ overrides | length }}</span>{% endif %}</h2></div>
+  <div class="card-body">
+  {% if overrides %}
+  <div class="ui-list">
+    {% for o in overrides %}
+    <div class="ui-row" style="flex-wrap: wrap; justify-content: space-between; align-items: center;">
+      <div>
+        <strong style="font-size: 0.9rem;">{{ o.date_label }}</strong>
+        {% if o.is_blocked %}
+          <span class="badge badge-error" style="margin-left: 0.5rem;">{{ t("overrides-badge-blocked") }}</span>
+        {% else %}
+          <span class="badge badge-info" style="margin-left: 0.5rem;">{{ t("overrides-badge-custom") }}</span>
+          <span style="color: var(--text-muted); font-size: 0.85rem; margin-left: 0.25rem;">{{ o.start_time }} &ndash; {{ o.end_time }}</span>
+        {% endif %}
+      </div>
+      <form method="POST" action="/dashboard/event-types/{{ event_type_id }}/overrides/{{ o.id }}/delete" style="margin: 0;">
+        <button type="submit" class="slot-btn" style="font-size: 0.8rem; color: var(--error-text); cursor: pointer;" data-confirm="{{ t('overrides-delete-confirm') }}" onclick="return confirm(this.dataset.confirm);">{{ t("overrides-delete") }}</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty-line">{{ t("overrides-empty") | safe }}</p>
+  {% endif %}
+  </div>
+</section>
+
+<script>
+  (function() {
+    var radios = document.querySelectorAll('input[name="override_type"]');
+    var customFields = document.getElementById('custom-hours-fields');
+    var startInput = document.getElementById('start_time');
+    var endInput = document.getElementById('end_time');
+
+    function toggle() {
+      var selected = document.querySelector('input[name="override_type"]:checked').value;
+      if (selected === 'custom') {
+        customFields.style.display = 'block';
+        startInput.required = true;
+        endInput.required = true;
+      } else {
+        customFields.style.display = 'none';
+        startInput.required = false;
+        endInput.required = false;
+      }
+    }
+
+    radios.forEach(function(r) {
+      r.addEventListener('change', toggle);
+    });
+
+    toggle();
+  })();
+</script>
+{% endblock dashboard_content %}

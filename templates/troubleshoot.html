@@ -1,0 +1,194 @@
+{% extends "dashboard_base.html" %}
+{% block title %}{{ t("troubleshoot-page-title") }}, calrs{% endblock %}
+
+{% block main_class %}has-cards{% endblock %}
+{% block dashboard_content %}
+<style>
+  /* The day ruler, compressed: same marks as the overview. */
+  .ts-form { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin: 0 0 1.25rem; }
+  .ts-form select, .ts-form input { height: 2rem; padding: 0 0.6rem; border: 1px solid var(--border-hover); border-radius: var(--r-control); font: inherit; font-size: 13.5px; background: var(--paper); color: var(--ink); }
+  .ts-date { font-size: 15px; font-weight: 640; margin: 0 0 0.6rem; }
+  .ts-track { position: relative; height: 44px; border-top: 1px solid var(--rule-strong); border-bottom: 1px solid var(--rule); margin-bottom: 0.25rem; }
+  .ts-blk { position: absolute; top: 6px; bottom: 6px; }
+  .ts-available { background: color-mix(in srgb, var(--success) 52%, var(--surface)); top: 0; bottom: 0; }
+  .ts-busy_event { background: color-mix(in srgb, var(--error-text) 55%, var(--surface)); }
+  .ts-time_off { background: var(--data-busy); box-shadow: inset 0 0 0 1px var(--data); }
+  .ts-booking { background: var(--data); }
+  .ts-resource_busy { background: var(--paper) var(--hatch); box-shadow: inset 0 0 0 1px var(--data); }
+  .ts-buffer, .ts-min_notice { background: repeating-linear-gradient(135deg, var(--data-busy) 0 1.5px, transparent 1.5px 4px); }
+  .ts-beyond_horizon, .ts-outside_date_range { box-shadow: inset 0 0 0 1px var(--data); }
+  .ts-hours { position: relative; height: 20px; font-size: 11px; color: var(--text-muted); margin-bottom: 1.75rem; font-variant-numeric: tabular-nums; }
+  .ts-hours span { position: absolute; transform: translateX(-50%); }
+  .ts-key .g.ts-available { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success) 78%, var(--surface)); }
+  .ts-key .g.ts-buffer { box-shadow: inset 0 0 0 1px var(--rule); }
+  .ts-key { margin-bottom: 0.75rem; }
+  .ts-row { display: grid; grid-template-columns: 7.5rem 0.7rem minmax(0, 1fr); gap: 0.75rem; align-items: baseline; padding: 0.45rem 0; border-bottom: 1px solid var(--rule); font-size: 13.5px; }
+  .ts-row time { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .ts-row .g { align-self: center; }
+  .ts-row .m { color: var(--text-muted); }
+  .ts-note { font-size: 13.5px; color: var(--text-secondary); }
+  .ts-note.is-bad { color: var(--error-text); }
+</style>
+
+{% if no_event_types %}
+<header class="page-header">
+  <div class="page-header-text">
+    <h1 class="page-title">{{ t("troubleshoot-heading") }}</h1>
+  </div>
+</header>
+<p class="empty-line">{{ t("troubleshoot-empty", link='<a href="/dashboard/event-types/new">' ~ (t("troubleshoot-empty-link-label") | escape) ~ '</a>') | safe }}</p>
+{% else %}
+<header class="page-header">
+  <div class="page-header-text">
+    <h1 class="page-title">{{ t("troubleshoot-heading") }}</h1>
+    <p class="page-subtitle">{{ t("troubleshoot-subtitle", title='<strong>' ~ (et_title | escape) ~ '</strong>') | safe }} ({{ duration_label(duration) }}{% if buf_before %}, {{ t("troubleshoot-buffer-before", duration=duration_label(buf_before)) }}{% endif %}{% if buf_after %}, {{ t("troubleshoot-buffer-after", duration=duration_label(buf_after)) }}{% endif %}{% if min_notice %}, {{ t("troubleshoot-min-notice", duration=duration_label(min_notice)) }}{% endif %}).</p>
+  </div>
+</header>
+
+<form id="troubleshoot-form" method="get" action="/dashboard/troubleshoot" class="ts-form">
+  <select name="event_type" aria-label="{{ t('nav-event-types') }}">
+    {% for et in event_types %}
+      <option value="{{ et.slug }}" {% if et.selected %}selected{% endif %}>{{ et.title }}</option>
+    {% endfor %}
+  </select>
+  <div style="display: flex; align-items: center; gap: 0.35rem;">
+    <a href="/dashboard/troubleshoot?date={{ prev_date }}&event_type={{ selected_slug }}" class="ui-btn ui-btn--icon" aria-label="{{ t('troubleshoot-previous-day') }}">&larr;</a>
+    <input type="date" name="date" value="{{ selected_date }}">
+    <a href="/dashboard/troubleshoot?date={{ next_date }}&event_type={{ selected_slug }}" class="ui-btn ui-btn--icon" aria-label="{{ t('troubleshoot-next-day') }}">&rarr;</a>
+  </div>
+</form>
+
+<section class="card" id="troubleshoot-content" aria-labelledby="ts-date">
+  <div class="card-head"><h2 id="ts-date" class="ts-date">{{ date_label }}</h2></div>
+  <div class="card-body">
+
+  {% if calendar_not_ready %}
+  <p class="notice notice--error">{{ t("troubleshoot-microsoft-not-ready") }}</p>
+  {% endif %}
+
+  {% if date_is_blocked is defined and date_is_blocked %}
+  <p class="notice notice--error">{{ t("troubleshoot-blocked-override") }}</p>
+  {% elif has_custom_hours is defined and has_custom_hours %}
+  <p class="notice">{{ t("troubleshoot-custom-hours-active") }}</p>
+  {% endif %}
+
+  <div class="key ts-key">
+    <span><i class="g ts-available"></i>{{ t("troubleshoot-legend-available") }}</span>
+    <span><i class="g ts-busy_event"></i>{{ t("troubleshoot-legend-calendar-event") }}</span>
+    <span><i class="g ts-booking"></i>{{ t("troubleshoot-legend-booking") }}</span>
+    <span><i class="g ts-time_off"></i>{{ t("troubleshoot-legend-time-off") }}</span>
+    <span><i class="g ts-resource_busy"></i>{{ t("troubleshoot-legend-resource") }}</span>
+    <span><i class="g" style="box-shadow: inset 0 0 0 1px var(--rule);"></i>{{ t("troubleshoot-legend-outside") }}</span>
+    <span><i class="g ts-buffer"></i>{{ t("troubleshoot-legend-buffer") }}</span>
+  </div>
+
+  <div class="ts-track">
+    {% for block in blocks %}
+    {% if block.status != 'outside' %}<div class="ts-blk ts-{{ block.status }}" style="left: {{ block.left_pct }}%; width: {{ block.width_pct }}%;" title="{{ block.start }}&ndash;{{ block.end }}: {{ block.label }}{% if block.detail %} ({{ block.detail }}){% endif %}"></div>{% endif %}
+    {% endfor %}
+  </div>
+  <div class="ts-hours" aria-hidden="true">
+    {% for marker in hour_markers %}<span style="left: {{ marker.left_pct }}%;">{{ marker.label }}</span>{% endfor %}
+  </div>
+
+  {% if breakdown %}
+  <section class="card-part" aria-labelledby="ts-blocked">
+  <div class="card-subhead"><h3 id="ts-blocked">{{ t("troubleshoot-blocked-slots") }}</h3></div>
+  <div>
+    {% for item in breakdown %}
+    <div class="ts-row">
+      <time>{{ item.start }}&ndash;{{ item.end }}</time>
+      <i class="g ts-{{ item.status }}"></i>
+      <span>{{ item.reason }}{% if item.detail %} <span class="m">({{ item.detail }})</span>{% endif %}</span>
+    </div>
+    {% endfor %}
+  </div>
+  </section>
+  {% else %}
+    {% if date_is_blocked is defined and date_is_blocked %}
+  <p class="ts-note is-bad">{{ t("troubleshoot-none-date-blocked") }}</p>
+    {% elif has_custom_hours is defined and has_custom_hours and not has_rules %}
+  <p class="ts-note">{{ t("troubleshoot-none-custom-hours") }}</p>
+    {% elif not has_rules %}
+  <p class="ts-note">{{ t("troubleshoot-none-no-rules", date=date_label) }}</p>
+    {% else %}
+  <p class="ts-note">{{ t("troubleshoot-none-all-bookable") }}</p>
+    {% endif %}
+  {% endif %}
+  </div>
+</section>
+
+<script>
+(function() {
+  var content = document.getElementById('troubleshoot-content');
+  if (!content) return;
+
+  function loadPage(url) {
+    content.style.opacity = '0.5';
+    content.style.transition = 'opacity 0.15s';
+    fetch(url).then(function(r) { return r.text(); }).then(function(html) {
+      var parser = new DOMParser();
+      var doc = parser.parseFromString(html, 'text/html');
+      var newContent = doc.getElementById('troubleshoot-content');
+      if (newContent) {
+        content.innerHTML = newContent.innerHTML;
+        content.style.opacity = '1';
+      }
+      // Update controls from the new page
+      var newForm = doc.getElementById('troubleshoot-form');
+      if (newForm) {
+        // Update prev/next links
+        var links = document.querySelectorAll('#troubleshoot-form a.ui-btn[href]');
+        var newLinks = newForm.querySelectorAll('a.ui-btn[href]');
+        links.forEach(function(l, i) { if (newLinks[i]) l.href = newLinks[i].href; });
+        // Update date input
+        var dateInput = document.querySelector('input[name="date"]');
+        var newDate = newForm.querySelector('input[name="date"]');
+        if (dateInput && newDate) dateInput.value = newDate.value;
+        // Update subtitle
+        var subtitle = document.querySelector('.page-subtitle');
+        var newSub = doc.querySelector('.page-subtitle');
+        if (subtitle && newSub) subtitle.innerHTML = newSub.innerHTML;
+      }
+      history.pushState(null, '', url);
+    }).catch(function() {
+      window.location.href = url;
+    });
+  }
+
+  // Intercept prev/next links
+  document.addEventListener('click', function(e) {
+    var link = e.target.closest('a.ui-btn');
+    if (link && link.closest('#troubleshoot-form')) {
+      e.preventDefault();
+      loadPage(link.href);
+    }
+  });
+
+  // Intercept date change
+  var dateInput = document.querySelector('input[name="date"]');
+  if (dateInput) {
+    dateInput.addEventListener('change', function() {
+      var url = '/dashboard/troubleshoot?date=' + this.value + '&event_type=' + document.querySelector('select[name="event_type"]').value;
+      loadPage(url);
+    });
+  }
+
+  // Intercept event type change
+  var etSelect = document.querySelector('select[name="event_type"]');
+  if (etSelect) {
+    etSelect.addEventListener('change', function() {
+      var date = document.querySelector('input[name="date"]').value;
+      var url = '/dashboard/troubleshoot?date=' + date + '&event_type=' + this.value;
+      loadPage(url);
+    });
+  }
+
+  // Handle browser back/forward
+  window.addEventListener('popstate', function() {
+    loadPage(window.location.href);
+  });
+})();
+</script>
+{% endif %}
+{% endblock dashboard_content %}

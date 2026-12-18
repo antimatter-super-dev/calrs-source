@@ -1,0 +1,7 @@
+{% if business and not embed %}
+    <div class="logo">
+      <a href="/" style="color:var(--text);font-size:1.25rem;font-weight:600;text-decoration:none">
+        {% if business.logo %}<img src="/brand-assets/logo" alt="{{ business.name }}">{% else %}{{ business.name }}{% endif %}
+      </a>
+    </div>
+{% endif %}

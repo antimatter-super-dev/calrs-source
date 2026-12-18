@@ -1,0 +1,87 @@
+{% extends "dashboard_base.html" %}
+{% block title %}{{ t("invite-links-page-title") }}, calrs{% endblock %}
+{% block main_class %}has-cards{% endblock %}
+{% block dashboard_content %}
+{% import "partials/card_list.html" as cl %}
+<header class="page-header">
+  <div class="page-header-text">
+    <h1 class="page-title">{{ t("invite-links-heading") }}</h1>
+    <p class="page-subtitle">{{ t("invite-links-help") }}</p>
+  </div>
+  <div class="page-actions">
+    <a href="/dashboard/event-types/new?preset=internal" class="ui-btn ui-btn--primary" data-shortcut="new">{{ t("invite-links-new") }}</a>
+  </div>
+</header>
+
+<section class="card">
+  {% if event_types or q %}
+  <div class="card-head is-tools">
+    {#- Searches every page on the server (Enter); typing narrows the rows
+        on this page at once. #}
+    <form method="get" action="/dashboard/invite-links" role="search">
+      {{ cl.search(t("event-types-search-placeholder"), name="q", value=q, maxlength=search_max, filter=true) }}
+    </form>
+  </div>
+  <div class="ui-list card-body" data-filter-list>
+    {% for et in event_types %}
+    <div class="ui-row et-row" data-filter-text="{{ et.title }} {{ et.team_name }} {{ et.host_name }}">
+      <div class="ui-row-main et-info">
+        <div class="ui-row-title">
+          <span>{{ et.title }}</span>
+          {% if et.team_name %}<span class="badge">{{ et.team_name }}</span>{% endif %}
+        </div>
+        <div class="ui-row-meta">
+          <span>{{ duration_label(et.duration_min) }}</span>
+          <span>{{ t("invite-links-hosted-by", host=et.host_name) }}</span>
+        </div>
+      </div>
+      <div class="ui-row-actions et-actions">
+        <button type="button" class="ui-btn ui-btn--sm quick-link-btn" data-et-id="{{ et.id }}"><span>{{ t("invite-links-get-link") }}</span></button>
+        <a href="/dashboard/invites/{{ et.id }}" class="ui-btn ui-btn--sm">{{ t("invite-links-invites") }}</a>
+      </div>
+    </div>
+    {% endfor %}
+    <p class="ui-filter-empty" data-filter-empty{% if event_types %} hidden{% endif %}>{{ t("dash-no-matches") }}</p>
+  </div>
+  {% if pager %}<div class="card-foot">{% include "partials/pager.html" %}</div>{% endif %}
+  {% else %}
+    <p class="empty-line">{{ t("invite-links-empty", link='<a href="/dashboard/event-types/new?preset=internal">' ~ (t("invite-links-empty-link-label") | escape) ~ '</a>') | safe }}</p>
+  {% endif %}
+</section>
+
+<script>
+(function() {
+  function getCsrfToken() {
+    var match = document.cookie.match(/(?:^|;\s*)__Host-calrs_csrf=([^;]+)/);
+    return match ? match[1] : '';
+  }
+
+  // Each click creates a fresh single-use link and copies it; the toast says
+  // so, and a refused clipboard falls back to a prompt holding the link.
+  document.querySelectorAll('.quick-link-btn').forEach(function(btn) {
+    var label = btn.querySelector('span');
+    btn.addEventListener('click', function() {
+      btn.disabled = true;
+      label.textContent = {{ t('invite-links-js-generating') | tojson }};
+      fetch('/dashboard/invites/' + btn.dataset.etId + '/quick-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: '_csrf=' + encodeURIComponent(getCsrfToken())
+      })
+      .then(function(r) { if (!r.ok) throw new Error('quick link'); return r.json(); })
+      .then(function(data) {
+        if (!data.url) throw new Error('quick link');
+        return window.calrsCopy(data.url);
+      })
+      .catch(function() {
+        window.calrsToast({{ t('invite-links-js-error') | tojson }}, 'error');
+      })
+      .then(function() {
+        label.textContent = {{ t('invite-links-get-link') | tojson }};
+        btn.disabled = false;
+      });
+    });
+  });
+})();
+</script>
+{% endblock %}
