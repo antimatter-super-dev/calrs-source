@@ -544,3 +544,48 @@ async fn host_written_text_is_escaped_everywhere_it_shows() {
         );
     }
 }
+
+/// `CALRS_TIME_FORMAT=12` sets what a guest sees before choosing a format,
+/// and the form still posts the 24-hour value.
+#[tokio::test]
+async fn guest_pages_default_to_twelve_hours_when_the_instance_does() {
+    let (app, pool, _, _) = setup_test_app().await;
+    let user = super::api::user_id(&pool, "testuser").await;
+    let (_, event) = insert_team_with_et(&pool, "studio", "intro", &[(&user, "admin")]).await;
+    insert_booking(
+        &pool,
+        &event,
+        Some(&user),
+        dt(2035, 1, 1, 16, 0),
+        "confirmed",
+    )
+    .await;
+    let token: String = sqlx::query_scalar("SELECT cancel_token FROM bookings")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let cancel = format!("/booking/cancel/{token}");
+    let page = |path: String| {
+        let app = app.clone();
+        async move { body_string(app.oneshot(get(&path)).await.unwrap()).await }
+    };
+    let stored = "localStorage.getItem('calrs_time_format') || ";
+    assert!(page("/team/studio/intro".into())
+        .await
+        .contains(&format!("{stored}'24'")));
+    assert!(page(cancel.clone()).await.contains("16:00"));
+
+    crate::settings::TEST_TWELVE_HOUR.set(true);
+    let slots = page("/team/studio/intro".into()).await;
+    let landing = page("/u/testuser".into()).await;
+    let cancel = page(cancel).await;
+    let form = page("/team/studio/intro/book?date=2035-01-01&time=16:00&tz=UTC".into()).await;
+    crate::settings::TEST_TWELVE_HOUR.set(false);
+    assert!(slots.contains(&format!("{stored}'12'")));
+    assert!(landing.contains("<td>9:00 AM to 5:00 PM</td>"), "{landing}");
+    assert!(landing.contains("var serverFormat = '12'"));
+    assert!(cancel.contains("4:00 PM"), "{cancel}");
+    assert!(!cancel.contains("16:00"), "{cancel}");
+    assert!(form.contains(&format!("{stored}'12'")));
+    assert!(form.contains(r#"name="time" value="16:00""#), "{form}");
+}

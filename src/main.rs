@@ -153,6 +153,7 @@ async fn main() -> Result<()> {
     // the probes need the DB-stored value too.
     settings::load_from_db(&pool).await;
     brands::init(&pool).await?;
+    settings::twelve_hour_from_env().map_err(anyhow::Error::msg)?;
     // Most commands can make calendar requests (sync, source, resource
     // probe, serve), so the proxy posture is logged for every one.
     net_guard::log_proxy_posture();

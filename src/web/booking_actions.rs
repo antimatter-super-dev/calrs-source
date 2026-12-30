@@ -2559,7 +2559,8 @@ pub(super) async fn guest_reschedule_booking(
                 if attendees_told {
                     let old_time = format!(
                         "{} \u{2013} {}",
-                        reschedule_details.old_start_time, reschedule_details.old_end_time
+                        crate::settings::clock(&reschedule_details.old_start_time),
+                        crate::settings::clock(&reschedule_details.old_end_time)
                     );
                     log_email_result(
                         crate::email::send_guest_attendee_reschedule(

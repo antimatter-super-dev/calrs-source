@@ -68,6 +68,16 @@ event slug on that team. An alias takes priority over the same short slug,
 and returns 404 if its target is missing, disabled or private. Leave the shared
 guest email footer blank or neutral unless every event has an explicit footer.
 
+## Time format
+
+Set `CALRS_TIME_FORMAT=12` to write times as "4:00 PM" in every email and, by
+default, on every guest page. Unset or `24` keeps the 24-hour times. A guest can
+still switch the format on the slot page. That choice carries to the team page,
+the booking form and the confirmation. Emails, the reschedule banner and the
+cancel, approve, decline and claim pages always use the instance format. The
+dashboard, SMS, calendar files, webhooks and the API are unchanged. It applies to
+the whole instance. Any other value stops startup.
+
 ## Email
 
 Configure one working SMTP relay in calrs. For Resend use smtp.resend.com,

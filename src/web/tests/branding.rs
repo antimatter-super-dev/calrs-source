@@ -1688,7 +1688,7 @@ fn team_brand_isolates_landing_and_booking_pages_from_instance_appearance() {
             assert!(html.contains(r#"href="/brand-assets/favicon""#), "{page}");
             assert!(html.contains("Sample &amp; Co"), "{page}");
             assert!(html.contains("--accent: #215477;"), "{page}");
-            assert!(html.contains(r#"href="https://github.com/antimatter-super-dev/calrs-source/tree/v2.0.0-am.1""#), "{page}");
+            assert!(html.contains(r#"href="https://github.com/antimatter-super-dev/calrs-source/tree/v2.0.0-am.2""#), "{page}");
             for shared in [
                 "/logo?v=",
                 "/logo/dark?v=",

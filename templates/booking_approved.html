@@ -12,7 +12,7 @@
 <div class="card">
   <div class="detail"><strong>{{ t("confirmed-detail-event") }}</strong> {{ event_title }}</div>
   <div class="detail"><strong>{{ t("confirmed-detail-date") }}</strong> {{ date_label }}</div>
-  <div class="detail"><strong>{{ t("confirmed-detail-time") }}</strong> {{ start_time }} – {{ end_time }}</div>
+  <div class="detail"><strong>{{ t("confirmed-detail-time") }}</strong> {{ start_time | clock }} – {{ end_time | clock }}</div>
   <div class="detail"><strong>{{ t("common-detail-guest") }}</strong> {{ guest_name }} &lt;{{ guest_email }}&gt;</div>
 </div>
 <p style="text-align: center; margin-top: 1.5rem; color: var(--text-muted); font-size: 0.9rem;">{{ t("common-close-page") }}</p>

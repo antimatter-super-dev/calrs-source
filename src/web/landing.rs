@@ -418,7 +418,9 @@ pub(super) fn usual_hours(
             .map(|(days, start, end)| {
                 context! {
                     days => days_phrase(lang, days, true),
-                    hours => range.replacen("%1", start, 1).replacen("%2", end, 1),
+                    hours => range
+                        .replacen("%1", &crate::settings::clock(start), 1)
+                        .replacen("%2", &crate::settings::clock(end), 1),
                 }
             })
             .collect()

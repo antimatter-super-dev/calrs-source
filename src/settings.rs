@@ -204,6 +204,50 @@ fn parse_sync_concurrency(raw: &str) -> Result<Option<usize>, String> {
     }
 }
 
+/// `CALRS_TIME_FORMAT`: `12` writes times in emails and on guest pages as
+/// "4:00 PM" by default, `24` (also unset or empty) as "16:00". A guest's own
+/// choice on the slot page still wins on the pages. `Err` names an unusable
+/// value, which stops the server at startup.
+pub fn twelve_hour_from_env() -> Result<bool, String> {
+    parse_time_format(&std::env::var("CALRS_TIME_FORMAT").unwrap_or_default())
+}
+
+fn parse_time_format(raw: &str) -> Result<bool, String> {
+    match raw.trim() {
+        "" | "24" => Ok(false),
+        "12" => Ok(true),
+        other => Err(format!("CALRS_TIME_FORMAT={other:?} is not 12 or 24")),
+    }
+}
+
+/// The instance's default time format, read once.
+#[cfg(not(test))]
+pub fn twelve_hour() -> bool {
+    static TWELVE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *TWELVE.get_or_init(|| twelve_hour_from_env().unwrap_or(false))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Per test thread, so a test in 12-hour format cannot change the times
+    /// another one reads.
+    pub static TEST_TWELVE_HOUR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+pub fn twelve_hour() -> bool {
+    TEST_TWELVE_HOUR.get()
+}
+
+/// An `HH:MM` wall-clock time in the instance's format, for display only.
+/// Anything else is returned unchanged.
+pub fn clock(hhmm: &str) -> String {
+    match chrono::NaiveTime::parse_from_str(hhmm, "%H:%M") {
+        Ok(t) if twelve_hour() => t.format("%-I:%M %p").to_string(),
+        _ => hhmm.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,5 +284,30 @@ mod tests {
         assert!(parse_sync_concurrency("0").is_err());
         assert!(parse_sync_concurrency("-2").is_err());
         assert!(parse_sync_concurrency("four").is_err());
+    }
+
+    #[test]
+    fn time_format_accepts_12_and_24_only() {
+        assert_eq!(parse_time_format(""), Ok(false));
+        assert_eq!(parse_time_format("24"), Ok(false));
+        assert_eq!(parse_time_format(" 12 "), Ok(true));
+        assert!(parse_time_format("12h").is_err());
+    }
+
+    #[test]
+    fn clock_writes_twelve_hour_times() {
+        assert_eq!(clock("16:00"), "16:00");
+        TEST_TWELVE_HOUR.set(true);
+        for (from, to) in [
+            ("00:05", "12:05 AM"),
+            ("09:30", "9:30 AM"),
+            ("12:00", "12:00 PM"),
+            ("16:00", "4:00 PM"),
+            ("", ""),
+            ("tomorrow", "tomorrow"),
+        ] {
+            assert_eq!(clock(from), to);
+        }
+        TEST_TWELVE_HOUR.set(false);
     }
 }

@@ -86,7 +86,7 @@ async fn brand_hosts_isolate_pages_and_booking_actions() {
             let html = body_string(one).await;
             assert!(html.contains("First Business") && !html.contains("Other Business"));
             assert!(html
-                .contains("https://github.com/antimatter-super-dev/calrs-source/tree/v2.0.0-am.1"));
+                .contains("https://github.com/antimatter-super-dev/calrs-source/tree/v2.0.0-am.2"));
             assert!(body_string(two).await.contains("Other Business"));
             for action in ["ics", "cancel"] {
                 let link = format!("/booking/{action}/{token}");

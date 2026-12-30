@@ -41,8 +41,9 @@
   } catch (e) { return; }
   if (!Array.isArray(groups) || !groups.length || week.length !== 7 || weekRest.length !== 7) return;
   var lang = document.documentElement.lang || 'en';
-  var h12 = false;
-  try { h12 = localStorage.getItem('calrs_time_format') === '12'; } catch (e) {}
+  var serverFormat = '{{ default_time_format() }}';
+  var h12 = serverFormat === '12';
+  try { h12 = (localStorage.getItem('calrs_time_format') || serverFormat) === '12'; } catch (e) {}
   var WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function fields(tz, ms) {
     var p = {};
@@ -69,7 +70,7 @@
   }
   function hm(ms) {
     try {
-      return new Intl.DateTimeFormat(lang, { timeZone: gtz, hour: '2-digit', minute: '2-digit',
+      return new Intl.DateTimeFormat(lang, { timeZone: gtz, hour: h12 ? 'numeric' : '2-digit', minute: '2-digit',
         hourCycle: h12 ? 'h12' : 'h23' }).format(new Date(ms));
     } catch (e) { return ''; }
   }
@@ -109,15 +110,15 @@
     return fill(L.and, names.slice(0, -1).join(', '), names[names.length - 1]);
   }
   // The host's own rows in the visitor's time format: the server writes
-  // 24-hour times.
+  // the instance's default one.
   function wall(hhmm) {
     var p = String(hhmm).split(':');
     try {
-      return new Intl.DateTimeFormat(lang, { timeZone: 'UTC', hour: '2-digit', minute: '2-digit',
-        hourCycle: 'h12' }).format(new Date(Date.UTC(2000, 0, 1, +p[0], +p[1])));
+      return new Intl.DateTimeFormat(lang, { timeZone: 'UTC', hour: h12 ? 'numeric' : '2-digit', minute: '2-digit',
+        hourCycle: h12 ? 'h12' : 'h23' }).format(new Date(Date.UTC(2000, 0, 1, +p[0], +p[1])));
     } catch (e) { return hhmm; }
   }
-  if (h12 && table.rows.length === groups.length) {
+  if (h12 !== (serverFormat === '12') && table.rows.length === groups.length) {
     groups.forEach(function(g, i) { table.rows[i].cells[1].textContent = fill(L.range, wall(g.start), wall(g.end)); });
   }
   var gtz = '';

@@ -2222,3 +2222,60 @@ fn reschedule_approved_notice_lines_write_the_window_out() {
         }
     }
 }
+
+/// With `CALRS_TIME_FORMAT=12`, guest and host emails write "4:00 PM", while
+/// the invite keeps the same instant.
+#[test]
+fn emails_write_twelve_hour_times_when_the_instance_does() {
+    crate::settings::TEST_TWELVE_HOUR.set(true);
+    let mut details = sample_booking_details();
+    details.start_time = "16:00".to_string();
+    details.end_time = "16:30".to_string();
+    details.guest_timezone = "America/Denver".to_string();
+    details.host_timezone = "America/New_York".to_string();
+    details.utc_times = None;
+
+    let mail = compose_attendee_confirmation(&details, "en");
+    assert!(
+        mail.plain
+            .contains("4:00 PM \u{2013} 4:30 PM (America/Denver)"),
+        "{}",
+        mail.plain
+    );
+    assert!(mail.html.contains("4:00 PM"));
+    assert!(!mail.plain.contains("16:00") && !mail.html.contains("16:00"));
+
+    let moved = compose_guest_reschedule_notification(&sample_reschedule_details(), None, None);
+    assert!(
+        moved.plain.contains("10:00 AM \u{2013} 10:30 AM")
+            && moved.plain.contains("2:00 PM \u{2013} 2:30 PM"),
+        "{}",
+        moved.plain
+    );
+
+    let host = |utc: Option<&(String, String)>| {
+        host_time_display_exact(
+            &details.date,
+            &details.start_time,
+            &details.end_time,
+            &details.guest_timezone,
+            &details.host_timezone,
+            utc,
+        )
+        .1
+    };
+    let expected = "6:00 PM \u{2013} 6:30 PM (America/New_York)";
+    assert_eq!(host(None), expected);
+    let utc = convert_to_utc(&details.date, "16:00", "16:30", "America/Denver");
+    assert_eq!(host(Some(&utc)), expected);
+
+    let twelve = generate_ics(&details, "PUBLISH");
+    crate::settings::TEST_TWELVE_HOUR.set(false);
+    let line = |ics: &str| {
+        ics.lines()
+            .find(|l| l.starts_with("DTSTART"))
+            .map(str::to_string)
+    };
+    assert!(line(&twelve).is_some());
+    assert_eq!(line(&twelve), line(&generate_ics(&details, "PUBLISH")));
+}

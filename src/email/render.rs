@@ -1,6 +1,7 @@
 //! Shared rendering: HTML and plain-text layout, ICS generation, time conversion, email parts.
 
 use super::*;
+use crate::settings::clock;
 
 // --- HTML email template helpers ---
 
@@ -377,7 +378,12 @@ pub(crate) fn host_time_display(
         {
             return (
                 host_date,
-                format!("{} \u{2013} {} ({})", host_start, host_end, host_timezone),
+                format!(
+                    "{} \u{2013} {} ({})",
+                    clock(&host_start),
+                    clock(&host_end),
+                    host_timezone
+                ),
             );
         }
     }
@@ -391,9 +397,14 @@ pub(crate) fn host_time_display(
     };
 
     let time_display = if tz_label.is_empty() {
-        format!("{} \u{2013} {}", start_time, end_time)
+        format!("{} \u{2013} {}", clock(start_time), clock(end_time))
     } else {
-        format!("{} \u{2013} {} ({})", start_time, end_time, tz_label)
+        format!(
+            "{} \u{2013} {} ({})",
+            clock(start_time),
+            clock(end_time),
+            tz_label
+        )
     };
 
     (date.to_string(), time_display)
@@ -425,8 +436,8 @@ pub(super) fn host_time_display_exact(
                 start.format("%Y-%m-%d").to_string(),
                 format!(
                     "{} – {} ({})",
-                    start.format("%H:%M"),
-                    end.format("%H:%M"),
+                    clock(&start.format("%H:%M").to_string()),
+                    clock(&end.format("%H:%M").to_string()),
                     zone
                 ),
             );
@@ -811,7 +822,11 @@ pub(super) fn deadline_display(
     date_at_time(
         lang,
         &long_date(lang, &local.format("%Y-%m-%d").to_string()),
-        &format!("{} ({})", local.format("%H:%M"), tz.name()),
+        &format!(
+            "{} ({})",
+            clock(&local.format("%H:%M").to_string()),
+            tz.name()
+        ),
     )
 }
 

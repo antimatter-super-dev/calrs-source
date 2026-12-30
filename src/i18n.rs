@@ -359,6 +359,14 @@ pub fn register(env: &mut Environment<'static>) {
             .unwrap_or_default()
     });
     env.add_filter("html_lang", |code: String| html_lang(&code).to_string());
+    env.add_filter("clock", |hhmm: String| crate::settings::clock(&hhmm));
+    env.add_function("default_time_format", || {
+        if crate::settings::twelve_hour() {
+            "12"
+        } else {
+            "24"
+        }
+    });
 }
 
 /// The language a template renders in: its context's `lang`, else English.

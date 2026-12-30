@@ -4,7 +4,7 @@
 
 # calrs
 
-This fork of [calrs v2.0.0](https://github.com/olivierlambert/calrs/tree/v2.0.0) adds [team domains, branding and mail settings](BRANDS.md). Release v2.0.0-am.1 includes the modified source and build inputs. Run `docker build -t calrs-branded .` from this directory. The build runs Gitleaks before packaging the source. The upstream images and badges below describe the original project.
+This fork of [calrs v2.0.0](https://github.com/olivierlambert/calrs/tree/v2.0.0) adds [team domains, branding and mail settings](BRANDS.md). Release v2.0.0-am.2 includes the modified source and build inputs. Run `docker build -t calrs-branded .` from this directory. The build runs Gitleaks before packaging the source. The upstream images and badges below describe the original project.
 
 [![CI](https://github.com/olivierlambert/calrs/actions/workflows/ci.yml/badge.svg)](https://github.com/olivierlambert/calrs/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/olivierlambert/calrs/graph/badge.svg)](https://codecov.io/gh/olivierlambert/calrs)

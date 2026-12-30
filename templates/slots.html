@@ -763,7 +763,7 @@
 {% if reschedule_info is defined and reschedule_info %}
 <div class="reschedule-banner">
   <span style="font-size: 1.1rem;">&#128260;</span>
-  <span>{{ t("slots-rescheduling-banner", title='<strong>' ~ (reschedule_info.event_title | escape) ~ '</strong>', date=reschedule_info.old_date | escape, time=reschedule_info.old_time | escape) | safe }}</span>
+  <span>{{ t("slots-rescheduling-banner", title='<strong>' ~ (reschedule_info.event_title | escape) ~ '</strong>', date=reschedule_info.old_date | escape, time=reschedule_info.old_time | clock | escape) | safe }}</span>
 </div>
 {% endif %}
 
@@ -1085,7 +1085,7 @@
 
   // An embed whose owner fixed the format wins over the visitor's stored
   // choice, and is never written back to localStorage.
-  var format = {{ (embed_time_format | default("")) | tojson }} || localStorage.getItem('calrs_time_format') || '24';
+  var format = {{ (embed_time_format | default("")) | tojson }} || localStorage.getItem('calrs_time_format') || '{{ default_time_format() }}';
   var i18n = calData.i18n || {};
   var dayLabels = i18n.weekdays || ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var inviteTitle = String(i18n.inviteRequired || 'Booking requires an invite link').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');

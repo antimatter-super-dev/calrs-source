@@ -1,6 +1,7 @@
 //! Emails sent to guests: confirmation, pending, decline, cancellation, reminder, reschedule, invite.
 
 use super::*;
+use crate::settings::clock;
 
 /// The guest's own answers (#210) as plain-text lines, for the two guest
 /// emails whose plain body is written by hand (confirmation, pending).
@@ -43,7 +44,9 @@ pub async fn send_guest_confirmation_ex(
 
     let time_display = format!(
         "{} \u{2013} {} ({})",
-        details.start_time, details.end_time, details.guest_timezone
+        clock(&details.start_time),
+        clock(&details.end_time),
+        details.guest_timezone
     );
 
     let greeting = ta(
@@ -313,7 +316,9 @@ async fn send_guest_attendee_copies(
 pub(super) fn compose_attendee_confirmation(details: &BookingDetails, lang: &str) -> ComposedEmail {
     let time_display = format!(
         "{} \u{2013} {} ({})",
-        details.start_time, details.end_time, details.guest_timezone
+        clock(&details.start_time),
+        clock(&details.end_time),
+        details.guest_timezone
     );
     EmailParts {
         guest_footer: details.guest_footer.as_deref(),
@@ -364,7 +369,9 @@ pub(super) fn compose_attendee_reschedule(
 ) -> ComposedEmail {
     let time_display = format!(
         "{} \u{2013} {} ({})",
-        details.start_time, details.end_time, details.guest_timezone
+        clock(&details.start_time),
+        clock(&details.end_time),
+        details.guest_timezone
     );
     let mut rows = vec![row(t(lang, "confirmed-detail-event"), &details.event_title)];
     if let Some((date, time)) = previous {
@@ -420,7 +427,9 @@ pub async fn send_guest_reminder(
 
     let time_display = format!(
         "{} \u{2013} {} ({})",
-        details.start_time, details.end_time, details.guest_timezone
+        clock(&details.start_time),
+        clock(&details.end_time),
+        details.guest_timezone
     );
 
     let greeting = ta(
@@ -524,7 +533,7 @@ pub async fn send_guest_reminder(
         "email-reminder-subject",
         [
             ("event", &details.event_title),
-            ("time", &details.start_time),
+            ("time", &clock(&details.start_time)),
         ],
     );
     let email = config
@@ -546,11 +555,17 @@ pub async fn send_guest_cancellation(
     let to = named_mailbox(&details.guest_name, &details.guest_email)?;
 
     let time_display = if details.guest_timezone.is_empty() {
-        format!("{} \u{2013} {}", details.start_time, details.end_time)
+        format!(
+            "{} \u{2013} {}",
+            clock(&details.start_time),
+            clock(&details.end_time)
+        )
     } else {
         format!(
             "{} \u{2013} {} ({})",
-            details.start_time, details.end_time, details.guest_timezone
+            clock(&details.start_time),
+            clock(&details.end_time),
+            details.guest_timezone
         )
     };
 
@@ -723,11 +738,17 @@ pub(super) fn compose_attendee_cancellation(
     let mut rows = vec![row(t(lang, "confirmed-detail-event"), &details.event_title)];
     if !details.reschedule_pending {
         let time_display = if details.guest_timezone.is_empty() {
-            format!("{} \u{2013} {}", details.start_time, details.end_time)
+            format!(
+                "{} \u{2013} {}",
+                clock(&details.start_time),
+                clock(&details.end_time)
+            )
         } else {
             format!(
                 "{} \u{2013} {} ({})",
-                details.start_time, details.end_time, details.guest_timezone
+                clock(&details.start_time),
+                clock(&details.end_time),
+                details.guest_timezone
             )
         };
         rows.push(row(
@@ -816,7 +837,9 @@ pub(super) fn compose_guest_pending_notice(
 
     let time_display = format!(
         "{} \u{2013} {} ({})",
-        details.start_time, details.end_time, details.guest_timezone
+        clock(&details.start_time),
+        clock(&details.end_time),
+        details.guest_timezone
     );
 
     let greeting = ta(
@@ -992,11 +1015,17 @@ pub(super) fn compose_guest_decline_notice(details: &CancellationDetails) -> Com
     let lang = lang_or_en(details.guest_language.as_deref());
 
     let time_display = if details.guest_timezone.is_empty() {
-        format!("{} \u{2013} {}", details.start_time, details.end_time)
+        format!(
+            "{} \u{2013} {}",
+            clock(&details.start_time),
+            clock(&details.end_time)
+        )
     } else {
         format!(
             "{} \u{2013} {} ({})",
-            details.start_time, details.end_time, details.guest_timezone
+            clock(&details.start_time),
+            clock(&details.end_time),
+            details.guest_timezone
         )
     };
 
@@ -1113,11 +1142,17 @@ pub(super) fn compose_guest_pending_expired(
     let lang = lang_or_en(details.guest_language.as_deref());
 
     let time_display = if details.guest_timezone.is_empty() {
-        format!("{} \u{2013} {}", details.start_time, details.end_time)
+        format!(
+            "{} \u{2013} {}",
+            clock(&details.start_time),
+            clock(&details.end_time)
+        )
     } else {
         format!(
             "{} \u{2013} {} ({})",
-            details.start_time, details.end_time, details.guest_timezone
+            clock(&details.start_time),
+            clock(&details.end_time),
+            details.guest_timezone
         )
     };
 
@@ -1314,7 +1349,9 @@ pub(super) fn compose_guest_pick_new_time(
     let lang = guest_lang(details);
     let time_display = format!(
         "{} \u{2013} {} ({})",
-        details.start_time, details.end_time, details.guest_timezone
+        clock(&details.start_time),
+        clock(&details.end_time),
+        details.guest_timezone
     );
 
     let mut plain_lines = vec![ta(
@@ -1428,11 +1465,14 @@ pub(super) fn compose_guest_reschedule_notification(
     let lang = lang_or_en(details.guest_language.as_deref());
     let new_time_display = format!(
         "{} \u{2013} {} ({})",
-        details.new_start_time, details.new_end_time, details.guest_timezone
+        clock(&details.new_start_time),
+        clock(&details.new_end_time),
+        details.guest_timezone
     );
     let old_time_display = format!(
         "{} \u{2013} {}",
-        details.old_start_time, details.old_end_time
+        clock(&details.old_start_time),
+        clock(&details.old_end_time)
     );
 
     let mut rows = vec![
@@ -1548,7 +1588,9 @@ pub(super) fn compose_guest_reschedule_approved(
     let lang = guest_lang(details);
     let time_display = format!(
         "{} \u{2013} {} ({})",
-        details.start_time, details.end_time, details.guest_timezone
+        clock(&details.start_time),
+        clock(&details.end_time),
+        details.guest_timezone
     );
     let mut rows = vec![
         row(t(lang, "confirmed-detail-event"), &details.event_title),
